@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pencil — Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a0b;
+            color: #f5f5f7;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #status {
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(24, 24, 28, 0.92);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 8px 18px;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.7);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 100;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #30d158;
+            box-shadow: 0 0 8px rgba(48, 209, 88, 0.5);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .dot.disconnected {
+            background: #ff3b30;
+            box-shadow: 0 0 8px rgba(255, 59, 48, 0.5);
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.6;
+                transform: scale(0.85);
+            }
+        }
+
+        #canvas-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        canvas {
+            background: #1a1a1e;
+            border-radius: 0;
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        .watermark {
+            position: fixed;
+            bottom: 12px;
+            right: 16px;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.2);
+            letter-spacing: 1px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="status">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Connecting...</span>
+    </div>
+
+    <div id="canvas-container">
+        <canvas id="viewer-canvas"></canvas>
+    </div>
+
+    <div class="watermark">PENCIL VIEWER</div>
+
+    <!-- Socket.IO Client (served from local Express) -->
+    <script src="/lib/socket.io/socket.io.min.js"></script>
+    <!-- Fabric.js (served from local Express) -->
+    <script src="/lib/fabric/index.min.js"></script>
+
+    <script>
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const viewerCanvas = document.getElementById('viewer-canvas');
+
+        // Create Fabric.js static canvas for viewing
+        const canvas = new fabric.StaticCanvas('viewer-canvas', {
+            width: window.innerWidth,
+            height: window.innerHeight,
+            backgroundColor: '#1a1a1e'
+        });
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            canvas.setDimensions({
+                width: window.innerWidth,
+                height: window.innerHeight
+            });
+            canvas.renderAll();
+        });
+
+        // Connect to the presenter's Socket.IO server
+        const socket = io(window.location.origin, {
+            reconnection: true,
+            reconnectionDelay: 1000,
+            reconnectionAttempts: Infinity
+        });
+
+        socket.on('connect', () => {
+            statusDot.className = 'dot';
+            statusText.textContent = '🟢 Connected — Live View';
+        });
+
+        socket.on('disconnect', () => {
+            statusDot.className = 'dot disconnected';
+            statusText.textContent = '🔴 Disconnected — Reconnecting...';
+        });
+
+        socket.on('connect_error', () => {
+            statusDot.className = 'dot disconnected';
+            statusText.textContent = '🔴 Connection Error — Retrying...';
+        });
+
+        // Receive canvas state updates
+        socket.on('canvas-state', (jsonState) => {
+            try {
+                if (!jsonState || jsonState === '{}') {
+                    canvas.clear();
+                    canvas.backgroundColor = '#1a1a1e';
+                    canvas.renderAll();
+                    return;
+                }
+
+                const state = typeof jsonState === 'string' ? JSON.parse(jsonState) : jsonState;
+                canvas.loadFromJSON(state).then(() => {
+                    canvas.backgroundColor = '#1a1a1e';
+                    canvas.renderAll();
+                });
+            } catch (e) {
+                console.error('[Pencil Viewer] Failed to load canvas state:', e);
+            }
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,33 @@
+appId: com.pencil.app
+productName: Pencil
+directories:
+  buildResources: resources
+  output: dist
+files:
+  - out/**/*
+  - "!out/**/*.map"
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: resources/icon.png
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+portable:
+  artifactName: Pencil-portable.exe
+mac:
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+  icon: resources/icon.png
+extraResources:
+  - from: src/main/server/viewer.html
+    to: viewer.html
